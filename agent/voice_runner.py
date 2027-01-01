@@ -41,19 +41,19 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning on Sarvam /v2/chat/completions
+    # 2. Banking Reasoning on Sarvam V2 Chat Completions
     reply_text = "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
     try:
         async with httpx.AsyncClient(timeout=30.0) as http:
             resp = await http.post(
-                "https://sarvam.ai",
+                "https://api.sarvam.ai/v2/chat/completions",
                 headers={
                     "Authorization": f"Bearer {key}",
                     "api-subscription-key": key,
                     "Content-Type": "application/json",
                 },
                 json={
-                    "model": "sarvam-105b",
+                    "model": "sarvam-105b-conversations",
                     "messages": [{"role": "user", "content": combined_prompt}],
                     "temperature": 0.2,
                     "max_tokens": 1024,
