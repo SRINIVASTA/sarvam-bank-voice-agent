@@ -145,7 +145,7 @@ with tab_cbs:
                 "Credit Card": c["cards"].get("CREDIT", {}).get("status", "N/A"),
                 "EMI Status": (c.get("loan_emi") or {}).get("status", "NONE"),
             })
-        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch")
 
         st.divider()
         st.subheader("⚡ Quick CBS Simulator (Verify Balance or Block Debit/Credit Card)")
@@ -186,7 +186,7 @@ with tab_cbs:
 with tab_outbound:
     st.subheader("Automated EMI Reminder Queue (`data/emi_outbound_list.csv`)")
     if CSV_PATH.exists():
-        st.dataframe(pd.read_csv(CSV_PATH), use_container_width=True)
+        st.dataframe(pd.read_csv(CSV_PATH), width="stretch")
     dry_run = st.checkbox("Dry Run Mode (Preview payloads without dialing real phones)", value=True)
     if st.button("Run Outbound EMI Campaign"):
         out = trigger_emi_campaign(api_key=sarvam_api_key, dry_run=dry_run)
@@ -203,8 +203,8 @@ with tab_audit:
 
     if records:
         df_logs = pd.DataFrame(records).drop_duplicates(subset=["timestamp", "event_type"])
-        st.dataframe(df_logs, use_container_width=True)
+        st.dataframe(df_logs, width="stretch")
         fig = px.histogram(df_logs, x="event_type", color="language", title="Call Center Actions by Language")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     else:
         st.info("No audit logs yet. Record a voice query or run a CBS action to see live metrics.")
