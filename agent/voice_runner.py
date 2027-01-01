@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
@@ -18,7 +17,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
 
     client = AsyncSarvamAI(api_subscription_key=key)
 
-    # 1. Speech-to-Text (Saaras v4 auto-detects across 11 Indian languages)
+    # 1. Speech-to-Text
     try:
         with open(audio_file_path, "rb") as audio_f:
             stt_res = await client.speech_to_text.transcribe(
@@ -42,7 +41,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning on sarvam-105b (max_tokens=2048 prevents reasoning tokens from emptying content)
+    # 2. Banking Reasoning on sarvam-105b
     try:
         chat_res = await client.chat.completions(
             model="sarvam-105b",
@@ -60,7 +59,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
     except ApiError as e:
         raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
 
-    # 3. Text-to-Speech in the caller's exact detected language
+    # 3. Text-to-Speech
     safe_tts_text = str(reply_text)[:500]
     try:
         tts_res = await client.text_to_speech.convert(
