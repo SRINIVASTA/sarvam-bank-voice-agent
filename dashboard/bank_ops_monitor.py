@@ -23,7 +23,6 @@ st.set_page_config(page_title="Coastal India Bank · Sarvam Voice Ops", page_ico
 DB_PATH = ROOT_DIR / "data" / "mock_customers.json"
 CSV_PATH = ROOT_DIR / "data" / "emi_outbound_list.csv"
 AUDIT_DIR = ROOT_DIR / "audit_logs"
-AUDIT_DIR.mkdir(exist_ok=True)
 
 
 def load_customers() -> dict:
@@ -33,7 +32,10 @@ def load_customers() -> dict:
 
 
 def save_customers(data: dict):
-    DB_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        DB_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
 
 
 def log_event(event_type: str, phone: str, language: str, details: dict):
@@ -45,9 +47,17 @@ def log_event(event_type: str, phone: str, language: str, details: dict):
         "language": language,
         "details": details,
     }
-    log_file = AUDIT_DIR / f"audit_{datetime.now().strftime('%Y%m%d')}.jsonl"
-    with log_file.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    if "audit_records" not in st.session_state:
+        st.session_state["audit_records"] = []
+    st.session_state["audit_records"].append(entry)
+
+    try:
+        AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+        log_file = AUDIT_DIR / f"audit_{datetime.now().strftime('%Y%m%d')}.jsonl"
+        with log_file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
 
 
 def get_secret_safe(key: str, default: str = "") -> str:
@@ -118,7 +128,10 @@ with tab_live:
 
 with tab_cbs:
     st.subheader("Live Customer Accounts & Card Statuses (`data/mock_customers.json`)")
-    raw_db = load_customers()
+    if "customers_db" not in st.session_state:
+        st.session_state["customers_db"] = load_customers()
+    raw_db = st.session_state["customers_db"]
+
     if raw_db:
         rows = []
         for phone, c in raw_db.items():
@@ -181,14 +194,15 @@ with tab_outbound:
 
 with tab_audit:
     st.subheader("Masked Call Events & Estimated Sarvam INR Spend")
-    log_files = sorted(AUDIT_DIR.glob("*.jsonl"))
-    records = []
-    for lf in log_files:
-        for line in lf.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                records.append(json.loads(line))
+    records = list(st.session_state.get("audit_records", []))
+    if AUDIT_DIR.exists():
+        for lf in sorted(AUDIT_DIR.glob("*.jsonl")):
+            for line in lf.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    records.append(json.loads(line))
+
     if records:
-        df_logs = pd.DataFrame(records)
+        df_logs = pd.DataFrame(records).drop_duplicates(subset=["timestamp", "event_type"])
         st.dataframe(df_logs, use_container_width=True)
         fig = px.histogram(df_logs, x="event_type", color="language", title="Call Center Actions by Language")
         st.plotly_chart(fig, use_container_width=True)
