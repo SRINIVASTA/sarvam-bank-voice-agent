@@ -1,4 +1,5 @@
 from pathlib import Path
+import httpx
 from sarvamai import AsyncSarvamAI
 from config.bank_settings import DEFAULT_SARVAM_API_KEY
 from agent.bank_prompts import BANK_SYSTEM_PROMPT
@@ -40,23 +41,34 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning on sarvam-105b
+    # 2. Banking Reasoning directly on Sarvam v2 /chat/completions (sarvam-105b)
     try:
-        chat_res = await client.chat.completions(
-            model="sarvam-105b",
-            messages=[{"role": "user", "content": combined_prompt}],
-            temperature=0.2,
-            max_tokens=2048,
-        )
-        msg = chat_res.choices[0].message
-        raw_content = getattr(msg, "content", None)
-        reply_text = (
-            raw_content.strip()
-            if isinstance(raw_content, str) and raw_content.strip()
-            else "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
-        )
+        async with httpx.AsyncClient(timeout=30.0) as http:
+            resp = await http.post(
+                "https://sarvam.ai",
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "sarvam-105b",
+                    "messages": [{"role": "user", "content": combined_prompt}],
+                    "temperature": 0.2,
+                    "max_tokens": 1024,
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            choices = data.get("choices") or []
+            msg = choices[0].get("message", {}) if choices else {}
+            raw_content = msg.get("content") or ""
+            reply_text = (
+                raw_content.strip()
+                if raw_content.strip()
+                else "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
+            )
     except Exception as e:
-        raise RuntimeError(f"Sarvam LLM Error: {getattr(e, 'body', str(e))}") from e
+        raise RuntimeError(f"Sarvam LLM Error: {str(e)}") from e
 
     # 3. Text-to-Speech in the caller's exact detected language
     safe_tts_text = str(reply_text)[:500]
