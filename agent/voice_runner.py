@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
@@ -33,24 +32,20 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
     tts_lang = detected_lang if detected_lang in ALLOWED_TTS_LANGS else "en-IN"
 
-    # Load mock CBS database so Vani can verify DOB & answer balance/card queries directly
     cbs_context = DB_PATH.read_text(encoding="utf-8") if DB_PATH.exists() else "{}"
 
-    # 2. Banking Reasoning on sarvam-105b-conversations
+    # 2. Banking Reasoning on sarvam-105b (single user message avoids strict system-role rejections)
+    combined_prompt = (
+        f"{BANK_SYSTEM_PROMPT}\n\n"
+        f"Detected caller language: {tts_lang}. Reply strictly in {tts_lang} in 2 short spoken sentences.\n"
+        f"CORE BANKING RECORDS (verify phone + DOB before revealing figures):\n{cbs_context}\n\n"
+        f"Caller said: {user_text or 'Hello'}"
+    )
+
     try:
         chat_res = await client.chat.completions(
-            model="sarvam-105b-conversations",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        f"{BANK_SYSTEM_PROMPT}\n"
-                        f"Detected caller language: {tts_lang}. Reply strictly in {tts_lang}.\n"
-                        f"CORE BANKING RECORDS (verify phone + DOB before revealing figures):\n{cbs_context}"
-                    ),
-                },
-                {"role": "user", "content": user_text or "Hello"},
-            ],
+            model="sarvam-105b",
+            messages=[{"role": "user", "content": combined_prompt}],
             temperature=0.2,
             max_tokens=512,
         )
