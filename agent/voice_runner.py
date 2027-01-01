@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
 from config.bank_settings import DEFAULT_SARVAM_API_KEY
@@ -7,6 +9,7 @@ ALLOWED_TTS_LANGS = {
     "en-IN", "hi-IN", "te-IN", "ta-IN", "kn-IN",
     "ml-IN", "mr-IN", "gu-IN", "bn-IN", "pa-IN", "or-IN",
 }
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "mock_customers.json"
 
 async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None):
     key = (api_key or DEFAULT_SARVAM_API_KEY).strip()
@@ -15,7 +18,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
 
     client = AsyncSarvamAI(api_subscription_key=key)
 
-    # 1. Speech-to-Text (Working!)
+    # 1. Speech-to-Text (Saaras v4 auto-detects across 11 Indian languages)
     try:
         with open(audio_file_path, "rb") as audio_f:
             stt_res = await client.speech_to_text.transcribe(
@@ -30,29 +33,30 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
     tts_lang = detected_lang if detected_lang in ALLOWED_TTS_LANGS else "en-IN"
 
-    # 2. Banking Reasoning (Use valid Sarvam API model slug 'sarvam-m' with fallback to 'sarvam-105b')
-    reply_text = None
-    last_llm_err = None
-    for candidate_model in ["sarvam-m", "sarvam-105b"]:
-        try:
-            chat_res = await client.chat.completions(
-                model=candidate_model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": f"{BANK_SYSTEM_PROMPT}\nDetected caller language: {tts_lang}. Reply strictly in {tts_lang}.",
-                    },
-                    {"role": "user", "content": user_text or "Hello"},
-                ],
-                temperature=0.2,
-            )
-            reply_text = chat_res.choices[0].message.content
-            break
-        except ApiError as e:
-            last_llm_err = e
+    # Load mock CBS database so Vani can verify DOB & answer balance/card queries directly
+    cbs_context = DB_PATH.read_text(encoding="utf-8") if DB_PATH.exists() else "{}"
 
-    if reply_text is None:
-        raise RuntimeError(f"Sarvam LLM Error ({last_llm_err.status_code}): {last_llm_err.body}")
+    # 2. Banking Reasoning on sarvam-105b-conversations
+    try:
+        chat_res = await client.chat.completions(
+            model="sarvam-105b-conversations",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        f"{BANK_SYSTEM_PROMPT}\n"
+                        f"Detected caller language: {tts_lang}. Reply strictly in {tts_lang}.\n"
+                        f"CORE BANKING RECORDS (verify phone + DOB before revealing figures):\n{cbs_context}"
+                    ),
+                },
+                {"role": "user", "content": user_text or "Hello"},
+            ],
+            temperature=0.2,
+            max_tokens=512,
+        )
+        reply_text = chat_res.choices[0].message.content
+    except ApiError as e:
+        raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
 
     # 3. Text-to-Speech in the caller's exact detected language
     try:
