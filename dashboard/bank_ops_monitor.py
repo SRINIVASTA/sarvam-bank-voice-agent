@@ -1,27 +1,66 @@
+import sys
+from pathlib import Path
+
+# Ensure repository root is in sys.path so config/, agent/, and backend/ import cleanly on Streamlit Cloud
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import asyncio
+import base64
 import json
 import tempfile
-from pathlib import Path
+from datetime import datetime
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from config.bank_settings import DEFAULT_SARVAM_API_KEY, SARVAM_AGENT_ID, VOICE_LANGUAGES
+from config.bank_settings import DEFAULT_SARVAM_API_KEY, VOICE_LANGUAGES
 from agent.voice_runner import run_local_voice_turn
 from backend.emi_dialer import trigger_emi_campaign
 
 st.set_page_config(page_title="Coastal India Bank · Sarvam Voice Ops", page_icon="🏦", layout="wide")
 
-# Sidebar: Password-masked API key (just like groq-agent-sandbox)
+DB_PATH = ROOT_DIR / "data" / "mock_customers.json"
+CSV_PATH = ROOT_DIR / "data" / "emi_outbound_list.csv"
+AUDIT_DIR = ROOT_DIR / "audit_logs"
+AUDIT_DIR.mkdir(exist_ok=True)
+
+def load_customers() -> dict:
+    if DB_PATH.exists():
+        return json.loads(DB_PATH.read_text(encoding="utf-8"))
+    return {}
+
+def save_customers(data: dict):
+    DB_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+def log_event(event_type: str, phone: str, language: str, details: dict):
+    masked_phone = f"{phone[:5]}XXXXX" if len(phone) >= 8 else "UNKNOWN"
+    entry = {
+        "timestamp": datetime.now().isoformat(),
+        "event_type": event_type,
+        "caller": masked_phone,
+        "language": language,
+        "details": details,
+    }
+    log_file = AUDIT_DIR / f"audit_{datetime.now().strftime('%Y%m%d')}.jsonl"
+    with log_file.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+def get_secret_safe(key: str, default: str = "") -> str:
+    try:
+        return st.secrets.get(key, default)
+    except Exception:
+        return default
+
+# Sidebar: Password-masked API key only (no secrets.toml required)
 st.sidebar.header("🔑 Sarvam AI Credentials")
 sarvam_api_key = st.sidebar.text_input(
     "Sarvam API Key",
-    value=st.secrets.get("SARVAM_API_KEY", DEFAULT_SARVAM_API_KEY),
+    value=get_secret_safe("SARVAM_API_KEY", DEFAULT_SARVAM_API_KEY),
     type="password",
     help="Enter your key from dashboard.sarvam.ai",
 )
-agent_id = st.secrets.get("SARVAM_AGENT_ID", SARVAM_AGENT_ID)
-st.sidebar.caption(f"Agent ID: `{agent_id or 'Set in .streamlit/secrets.toml'}`")
 
 st.sidebar.divider()
 st.sidebar.subheader("🗣️ Active 11 Voice Languages")
@@ -32,32 +71,44 @@ st.caption("Powered by Sarvam Saaras v4 (STT) · Indus ₹0 (LLM) · Bulbul v4 F
 
 tab_live, tab_cbs, tab_outbound, tab_audit = st.tabs([
     "🎙️ Live Multilingual Voice Test",
-    "💳 Core Banking Mock DB",
+    "💳 Core Banking Mock DB & Actions",
     "📞 Outbound EMI Dialer",
     "📊 RBI Audit Logs & ₹ Spend",
 ])
 
 with tab_live:
-    st.subheader("Test Caller Audio in Any of the 11 Indian Languages")
-    audio_clip = st.audio_input("Record a customer query (Telugu, Hindi, Tamil, Kannada, English, etc.)")
+    st.subheader("Speak in Any of the 11 Indian Languages (Auto-Detect)")
+    st.info("Try saying in Telugu, Hindi, Tamil, Kannada, or English: *'Check my balance for +919848012345, DOB 1988-05-14'* or *'Block my debit card'*.")
+
+    audio_clip = st.audio_input("Record your voice query")
     if audio_clip and st.button("Process Voice Turn", type="primary"):
         if not sarvam_api_key:
-            st.error("Please enter your Sarvam API Key in the sidebar first.")
+            st.error("Please enter your Sarvam API Key in the sidebar password box first.")
         else:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
                 tmp.write(audio_clip.getvalue())
                 tmp_path = tmp.name
             with st.spinner("Running Saaras v4 → Indus → Bulbul v4 Flash..."):
                 res = asyncio.run(run_local_voice_turn(tmp_path, api_key=sarvam_api_key))
-            st.success(f"Detected Language: **{res['detected_language']}**")
-            st.markdown(f"**Caller Said:** {res['caller_transcript']}")
-            st.markdown(f"**Vani (Agent):** {res['agent_reply']}")
+
+            detected_lang = res.get("detected_language", "en-IN")
+            transcript = res.get("caller_transcript", "")
+            reply = res.get("agent_reply", "")
+            audio_b64 = res.get("tts_audio_base64")
+
+            log_event("VOICE_TURN", "+9198480XXXXX", detected_lang, {"transcript": transcript})
+
+            st.success(f"Detected Language: **{VOICE_LANGUAGES.get(detected_lang, detected_lang)} (`{detected_lang}`)**")
+            st.markdown(f"**Caller Said:** {transcript}")
+            st.markdown(f"**Vani (Agent):** {reply}")
+
+            if audio_b64:
+                st.audio(base64.b64decode(audio_b64), format="audio/wav", autoplay=True)
 
 with tab_cbs:
     st.subheader("Live Customer Accounts & Card Statuses (`data/mock_customers.json`)")
-    db_path = Path("data/mock_customers.json")
-    if db_path.exists():
-        raw_db = json.loads(db_path.read_text(encoding="utf-8"))
+    raw_db = load_customers()
+    if raw_db:
         rows = []
         for phone, c in raw_db.items():
             rows.append({
@@ -72,11 +123,46 @@ with tab_cbs:
             })
         st.dataframe(pd.DataFrame(rows), use_container_width=True)
 
+        st.divider()
+        st.subheader("⚡ Quick CBS Simulator (Verify Balance or Block Debit/Credit Card)")
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            sel_phone = st.selectbox("Customer Mobile", list(raw_db.keys()))
+        with col2:
+            dob_input = st.text_input("Verify DOB (YYYY-MM-DD)", value=raw_db[sel_phone]["dob"])
+        with col3:
+            card_choice = st.selectbox("Card Type to Block", ["DEBIT", "CREDIT"])
+
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Check Account Summary"):
+                cust = raw_db[sel_phone]
+                if cust["dob"] == dob_input:
+                    log_event("ACCOUNT_SUMMARY_VIEWED", sel_phone, "en-IN", {"customer_id": cust["customer_id"]})
+                    st.success(f"**{cust['name']}** ({cust['account_number']}) — Savings Balance: **₹{cust['balance']:,.2f}**")
+                    if cust.get("loan_emi"):
+                        st.info(f"Loan EMI: {cust['loan_emi']['loan_type']} · ₹{cust['loan_emi']['emi_amount']} due on {cust['loan_emi']['next_due_date']} ({cust['loan_emi']['status']})")
+                else:
+                    st.error("Date of Birth verification failed.")
+        with b2:
+            if st.button("Block Selected Card", type="primary"):
+                cust = raw_db[sel_phone]
+                if card_choice not in cust.get("cards", {}):
+                    st.warning(f"{cust['name']} does not hold a {card_choice} card.")
+                elif cust["cards"][card_choice]["status"] == "BLOCKED":
+                    st.info(f"{card_choice} card ending in {cust['cards'][card_choice]['last4']} is already blocked.")
+                else:
+                    cust["cards"][card_choice]["status"] = "BLOCKED"
+                    save_customers(raw_db)
+                    ref_id = f"BLK-{card_choice[:3]}-{datetime.now().strftime('%H%M%S')}"
+                    log_event("CARD_BLOCKED", sel_phone, "en-IN", {"card_type": card_choice, "ref_id": ref_id})
+                    st.success(f"{card_choice} card ending in {cust['cards'][card_choice]['last4']} blocked! Ref: `{ref_id}`")
+                    st.rerun()
+
 with tab_outbound:
     st.subheader("Automated EMI Reminder Queue (`data/emi_outbound_list.csv`)")
-    csv_path = Path("data/emi_outbound_list.csv")
-    if csv_path.exists():
-        st.dataframe(pd.read_csv(csv_path), use_container_width=True)
+    if CSV_PATH.exists():
+        st.dataframe(pd.read_csv(CSV_PATH), use_container_width=True)
     dry_run = st.checkbox("Dry Run Mode (Preview payloads without dialing real phones)", value=True)
     if st.button("Run Outbound EMI Campaign"):
         out = trigger_emi_campaign(api_key=sarvam_api_key, dry_run=dry_run)
@@ -84,7 +170,7 @@ with tab_outbound:
 
 with tab_audit:
     st.subheader("Masked Call Events & Estimated Sarvam INR Spend")
-    log_files = sorted(Path("audit_logs").glob("*.jsonl"))
+    log_files = sorted(AUDIT_DIR.glob("*.jsonl"))
     records = []
     for lf in log_files:
         for line in lf.read_text(encoding="utf-8").splitlines():
@@ -96,4 +182,4 @@ with tab_audit:
         fig = px.histogram(df_logs, x="event_type", color="language", title="Call Center Actions by Language")
         st.plotly_chart(fig, use_container_width=True)
     else:
-        st.info("No audit logs yet. Trigger `/cbs/account-summary` or `/cbs/block-card` to see live metrics.")
+        st.info("No audit logs yet. Record a voice query or run a CBS action to see live metrics.")
