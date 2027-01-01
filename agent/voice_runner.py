@@ -34,7 +34,6 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
 
     cbs_context = DB_PATH.read_text(encoding="utf-8") if DB_PATH.exists() else "{}"
 
-    # 2. Banking Reasoning on sarvam-105b (single user message avoids strict system-role rejections)
     combined_prompt = (
         f"{BANK_SYSTEM_PROMPT}\n\n"
         f"Detected caller language: {tts_lang}. Reply strictly in {tts_lang} in 2 short spoken sentences.\n"
@@ -42,6 +41,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
+    # 2. Banking Reasoning on sarvam-105b
     try:
         chat_res = await client.chat.completions(
             model="sarvam-105b",
