@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from sarvamai import AsyncSarvamAI
 from sarvamai.core.api_error import ApiError
@@ -28,7 +29,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
     except ApiError as e:
         raise RuntimeError(f"Sarvam STT Error ({e.status_code}): {e.body}") from e
 
-    user_text = getattr(stt_res, "transcript", "") or ""
+    user_text = (getattr(stt_res, "transcript", None) or "").strip()
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
     tts_lang = detected_lang if detected_lang in ALLOWED_TTS_LANGS else "en-IN"
 
@@ -41,7 +42,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning on sarvam-105b
+    # 2. Banking Reasoning on sarvam-105b (max_tokens=2048 prevents reasoning tokens from emptying content)
     try:
         chat_res = await client.chat.completions(
             model="sarvam-105b",
@@ -50,14 +51,20 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
             max_tokens=2048,
         )
         msg = chat_res.choices[0].message
-        reply_text = (msg.content or getattr(msg, "reasoning_content", "") or "Namaskaram! How can I assist you with your Coastal India Bank account today?").strip()
+        raw_content = getattr(msg, "content", None)
+        reply_text = (
+            raw_content.strip()
+            if isinstance(raw_content, str) and raw_content.strip()
+            else "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
+        )
     except ApiError as e:
         raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
 
     # 3. Text-to-Speech in the caller's exact detected language
+    safe_tts_text = str(reply_text)[:500]
     try:
         tts_res = await client.text_to_speech.convert(
-            text=reply_text[:500],
+            text=safe_tts_text,
             target_language_code=tts_lang,
             model="bulbul:v3",
             speaker="priya",
