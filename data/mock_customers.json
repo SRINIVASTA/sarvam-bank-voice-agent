@@ -1,0 +1,130 @@
+{
+  "+919848012345": {
+    "customer_id": "CUST1001",
+    "name": "Ramesh Naidu",
+    "branch": "MVP Colony, Visakhapatnam",
+    "dob": "1988-05-14",
+    "account_number": "XXXX4821",
+    "balance": 48250.50,
+    "cards": {
+      "DEBIT": {"last4": "7712", "network": "RuPay Platinum", "status": "ACTIVE"},
+      "CREDIT": {"last4": "9034", "network": "Visa Signature", "credit_limit": 150000, "available_limit": 112400, "statement_due": 18450.00, "due_date": "2027-01-15", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Two-Wheeler Loan", "emi_amount": 4250, "next_due_date": "2027-01-10", "status": "UPCOMING"}
+  },
+  "+919820112233": {
+    "customer_id": "CUST1002",
+    "name": "Ananya Sharma",
+    "branch": "Connaught Place, New Delhi",
+    "dob": "1995-02-19",
+    "account_number": "XXXX7745",
+    "balance": 215400.00,
+    "cards": {
+      "DEBIT": {"last4": "8821", "network": "Visa Platinum", "status": "ACTIVE"},
+      "CREDIT": {"last4": "1409", "network": "Visa Infinite", "credit_limit": 400000, "available_limit": 365000, "statement_due": 35000.00, "due_date": "2027-01-20", "status": "ACTIVE"}
+    },
+    "loan_emi": null
+  },
+  "+919840223344": {
+    "customer_id": "CUST1003",
+    "name": "Karthik Subramanian",
+    "branch": "T. Nagar, Chennai",
+    "dob": "1987-06-12",
+    "account_number": "XXXX3092",
+    "balance": 8910.75,
+    "cards": {
+      "DEBIT": {"last4": "6140", "network": "RuPay Classic", "status": "BLOCKED"}
+    },
+    "loan_emi": {"loan_type": "Personal Loan", "emi_amount": 7400, "next_due_date": "2026-12-28", "status": "OVERDUE"}
+  },
+  "+919845334455": {
+    "customer_id": "CUST1004",
+    "name": "Meghana Gowda",
+    "branch": "Indiranagar, Bengaluru",
+    "dob": "1993-09-28",
+    "account_number": "XXXX9104",
+    "balance": 124900.00,
+    "cards": {
+      "DEBIT": {"last4": "3319", "network": "Visa Classic", "status": "ACTIVE"},
+      "CREDIT": {"last4": "5580", "network": "Mastercard World", "credit_limit": 250000, "available_limit": 210500, "statement_due": 39500.00, "due_date": "2027-01-18", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Home Loan", "emi_amount": 28600, "next_due_date": "2027-01-05", "status": "UPCOMING"}
+  },
+  "+919847445566": {
+    "customer_id": "CUST1005",
+    "name": "Aravind Menon",
+    "branch": "MG Road, Kochi",
+    "dob": "1990-07-30",
+    "account_number": "XXXX6518",
+    "balance": 63780.25,
+    "cards": {
+      "DEBIT": {"last4": "2045", "network": "Mastercard Titanium", "status": "ACTIVE"},
+      "CREDIT": {"last4": "9981", "network": "RuPay Select", "credit_limit": 120000, "available_limit": 45000, "statement_due": 75000.00, "due_date": "2027-01-08", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Car Loan", "emi_amount": 15900, "next_due_date": "2027-01-07", "status": "UPCOMING"}
+  },
+  "+919822556677": {
+    "customer_id": "CUST1006",
+    "name": "Snehal Kulkarni",
+    "branch": "Kothrud, Pune",
+    "dob": "1985-12-03",
+    "account_number": "XXXX1190",
+    "balance": 340500.00,
+    "cards": {
+      "DEBIT": {"last4": "4502", "network": "RuPay Platinum", "status": "ACTIVE"}
+    },
+    "loan_emi": null
+  },
+  "+919825667788": {
+    "customer_id": "CUST1007",
+    "name": "Jignesh Patel",
+    "branch": "Navrangpura, Ahmedabad",
+    "dob": "1982-03-11",
+    "account_number": "XXXX8320",
+    "balance": 92450.00,
+    "cards": {
+      "DEBIT": {"last4": "7193", "network": "Visa Classic", "status": "ACTIVE"},
+      "CREDIT": {"last4": "3028", "network": "Mastercard Gold", "credit_limit": 180000, "available_limit": 102000, "statement_due": 78000.00, "due_date": "2027-01-04", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Business Loan", "emi_amount": 14500, "next_due_date": "2027-01-09", "status": "UPCOMING"}
+  },
+  "+919830778899": {
+    "customer_id": "CUST1008",
+    "name": "Debashish Chatterjee",
+    "branch": "Salt Lake, Kolkata",
+    "dob": "1979-04-25",
+    "account_number": "XXXX5501",
+    "balance": 78920.80,
+    "cards": {
+      "DEBIT": {"last4": "9910", "network": "Visa Platinum", "status": "ACTIVE"},
+      "CREDIT": {"last4": "6642", "network": "Visa Signature", "credit_limit": 200000, "available_limit": 182000, "statement_due": 18000.00, "due_date": "2027-01-22", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Education Loan", "emi_amount": 9500, "next_due_date": "2027-01-12", "status": "UPCOMING"}
+  },
+  "+919814889900": {
+    "customer_id": "CUST1009",
+    "name": "Gurpreet Singh Gill",
+    "branch": "Sector 17, Chandigarh",
+    "dob": "1986-01-17",
+    "account_number": "XXXX4019",
+    "balance": 152300.00,
+    "cards": {
+      "DEBIT": {"last4": "5012", "network": "Mastercard Debit", "status": "ACTIVE"},
+      "CREDIT": {"last4": "8471", "network": "Mastercard Titanium", "credit_limit": 175000, "available_limit": 175000, "statement_due": 0.00, "due_date": "2027-01-25", "status": "BLOCKED"}
+    },
+    "loan_emi": {"loan_type": "Tractor / Agri Loan", "emi_amount": 11200, "next_due_date": "2027-01-14", "status": "UPCOMING"}
+  },
+  "+919437990011": {
+    "customer_id": "CUST1010",
+    "name": "Subrat Mohanty",
+    "branch": "Saheed Nagar, Bhubaneswar",
+    "dob": "1991-10-08",
+    "account_number": "XXXX9876",
+    "balance": 31400.00,
+    "cards": {
+      "DEBIT": {"last4": "1289", "network": "RuPay Platinum", "status": "ACTIVE"},
+      "CREDIT": {"last4": "7741", "network": "RuPay Select", "credit_limit": 100000, "available_limit": 68500, "statement_due": 31500.00, "due_date": "2027-01-11", "status": "ACTIVE"}
+    },
+    "loan_emi": {"loan_type": "Gold Loan", "emi_amount": 6800, "next_due_date": "2027-01-06", "status": "UPCOMING"}
+  }
+}
