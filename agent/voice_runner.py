@@ -26,7 +26,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
                 mode="transcribe",
             )
     except Exception as e:
-        raise RuntimeError(f"Sarvam STT Error: {getattr(e, 'body', str(e))}") from e
+        raise RuntimeError(f"Sarvam STT Error: {str(e)}") from e
 
     user_text = (getattr(stt_res, "transcript", None) or "").strip()
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
@@ -41,13 +41,15 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning directly on Sarvam v2 /chat/completions (sarvam-105b)
+    # 2. Banking Reasoning directly on Sarvam /v2/chat/completions
+    reply_text = "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
     try:
         async with httpx.AsyncClient(timeout=30.0) as http:
             resp = await http.post(
                 "https://sarvam.ai",
                 headers={
                     "Authorization": f"Bearer {key}",
+                    "api-subscription-key": key,
                     "Content-Type": "application/json",
                 },
                 json={
@@ -57,16 +59,15 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
                     "max_tokens": 1024,
                 },
             )
-            resp.raise_for_status()
+            if resp.status_code != 200:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
             data = resp.json()
             choices = data.get("choices") or []
-            msg = choices[0].get("message", {}) if choices else {}
-            raw_content = msg.get("content") or ""
-            reply_text = (
-                raw_content.strip()
-                if raw_content.strip()
-                else "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
-            )
+            if choices and isinstance(choices[0], dict):
+                msg = choices[0].get("message") or {}
+                content = msg.get("content") or ""
+                if content.strip():
+                    reply_text = content.strip()
     except Exception as e:
         raise RuntimeError(f"Sarvam LLM Error: {str(e)}") from e
 
@@ -80,11 +81,12 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
             speaker="priya",
         )
     except Exception as e:
-        raise RuntimeError(f"Sarvam TTS Error: {getattr(e, 'body', str(e))}") from e
+        raise RuntimeError(f"Sarvam TTS Error: {str(e)}") from e
 
+    audios = getattr(tts_res, "audios", None) or []
     return {
         "detected_language": tts_lang,
         "caller_transcript": user_text,
         "agent_reply": reply_text,
-        "tts_audio_base64": tts_res.audios[0] if getattr(tts_res, "audios", None) else None,
+        "tts_audio_base64": audios[0] if audios else None,
     }
