@@ -15,7 +15,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
 
     client = AsyncSarvamAI(api_subscription_key=key)
 
-    # 1. Speech-to-Text: Omit language_code so Saaras v4 auto-detects automatically
+    # 1. Speech-to-Text (Working!)
     try:
         with open(audio_file_path, "rb") as audio_f:
             stt_res = await client.speech_to_text.transcribe(
@@ -30,22 +30,29 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
     tts_lang = detected_lang if detected_lang in ALLOWED_TTS_LANGS else "en-IN"
 
-    # 2. Banking Reasoning on Indus (₹0)
-    try:
-        chat_res = await client.chat.completions(
-            model="indus",
-            messages=[
-                {
-                    "role": "system",
-                    "content": f"{BANK_SYSTEM_PROMPT}\nDetected caller language: {tts_lang}. Reply strictly in {tts_lang}.",
-                },
-                {"role": "user", "content": user_text or "Hello"},
-            ],
-            temperature=0.2,
-        )
-        reply_text = chat_res.choices[0].message.content
-    except ApiError as e:
-        raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
+    # 2. Banking Reasoning (Use valid Sarvam API model slug 'sarvam-m' with fallback to 'sarvam-105b')
+    reply_text = None
+    last_llm_err = None
+    for candidate_model in ["sarvam-m", "sarvam-105b"]:
+        try:
+            chat_res = await client.chat.completions(
+                model=candidate_model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"{BANK_SYSTEM_PROMPT}\nDetected caller language: {tts_lang}. Reply strictly in {tts_lang}.",
+                    },
+                    {"role": "user", "content": user_text or "Hello"},
+                ],
+                temperature=0.2,
+            )
+            reply_text = chat_res.choices[0].message.content
+            break
+        except ApiError as e:
+            last_llm_err = e
+
+    if reply_text is None:
+        raise RuntimeError(f"Sarvam LLM Error ({last_llm_err.status_code}): {last_llm_err.body}")
 
     # 3. Text-to-Speech in the caller's exact detected language
     try:
