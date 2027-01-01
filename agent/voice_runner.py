@@ -1,6 +1,5 @@
 from pathlib import Path
 from sarvamai import AsyncSarvamAI
-from sarvamai.core.api_error import ApiError
 from config.bank_settings import DEFAULT_SARVAM_API_KEY
 from agent.bank_prompts import BANK_SYSTEM_PROMPT
 
@@ -17,7 +16,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
 
     client = AsyncSarvamAI(api_subscription_key=key)
 
-    # 1. Speech-to-Text
+    # 1. Speech-to-Text (Saaras v4 auto-detects across 11 Indian languages)
     try:
         with open(audio_file_path, "rb") as audio_f:
             stt_res = await client.speech_to_text.transcribe(
@@ -25,8 +24,8 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
                 model="saaras:v4",
                 mode="transcribe",
             )
-    except ApiError as e:
-        raise RuntimeError(f"Sarvam STT Error ({e.status_code}): {e.body}") from e
+    except Exception as e:
+        raise RuntimeError(f"Sarvam STT Error: {getattr(e, 'body', str(e))}") from e
 
     user_text = (getattr(stt_res, "transcript", None) or "").strip()
     detected_lang = getattr(stt_res, "language_code", None) or "en-IN"
@@ -56,10 +55,10 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
             if isinstance(raw_content, str) and raw_content.strip()
             else "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
         )
-    except ApiError as e:
-        raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
+    except Exception as e:
+        raise RuntimeError(f"Sarvam LLM Error: {getattr(e, 'body', str(e))}") from e
 
-    # 3. Text-to-Speech
+    # 3. Text-to-Speech in the caller's exact detected language
     safe_tts_text = str(reply_text)[:500]
     try:
         tts_res = await client.text_to_speech.convert(
@@ -68,8 +67,8 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
             model="bulbul:v3",
             speaker="priya",
         )
-    except ApiError as e:
-        raise RuntimeError(f"Sarvam TTS Error ({e.status_code}): {e.body}") from e
+    except Exception as e:
+        raise RuntimeError(f"Sarvam TTS Error: {getattr(e, 'body', str(e))}") from e
 
     return {
         "detected_language": tts_lang,
