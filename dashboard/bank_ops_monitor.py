@@ -6,7 +6,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import asyncio
 import base64
 import json
 import tempfile
@@ -26,13 +25,16 @@ CSV_PATH = ROOT_DIR / "data" / "emi_outbound_list.csv"
 AUDIT_DIR = ROOT_DIR / "audit_logs"
 AUDIT_DIR.mkdir(exist_ok=True)
 
+
 def load_customers() -> dict:
     if DB_PATH.exists():
         return json.loads(DB_PATH.read_text(encoding="utf-8"))
     return {}
 
+
 def save_customers(data: dict):
     DB_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
 
 def log_event(event_type: str, phone: str, language: str, details: dict):
     masked_phone = f"{phone[:5]}XXXXX" if len(phone) >= 8 else "UNKNOWN"
@@ -47,11 +49,13 @@ def log_event(event_type: str, phone: str, language: str, details: dict):
     with log_file.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
+
 def get_secret_safe(key: str, default: str = "") -> str:
     try:
         return st.secrets.get(key, default)
     except Exception:
         return default
+
 
 # Sidebar: Password-masked API key only (no secrets.toml required)
 st.sidebar.header("🔑 Sarvam AI Credentials")
@@ -67,7 +71,7 @@ st.sidebar.subheader("🗣️ Active 11 Voice Languages")
 st.sidebar.write(", ".join(VOICE_LANGUAGES.values()))
 
 st.title("🏦 Coastal India Bank — Multilingual AI Call Center")
-st.caption("Powered by Sarvam Saaras v4 (STT) · Indus ₹0 (LLM) · Bulbul v4 Flash (TTS)")
+st.caption("Powered by Sarvam Saaras v4 (STT) · Sarvam 105B (LLM) · Bulbul v3 (TTS)")
 
 tab_live, tab_cbs, tab_outbound, tab_audit = st.tabs([
     "🎙️ Live Multilingual Voice Test",
@@ -88,22 +92,29 @@ with tab_live:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
                 tmp.write(audio_clip.getvalue())
                 tmp_path = tmp.name
-            with st.spinner("Running Saaras v4 → Indus → Bulbul v4 Flash..."):
-                res = asyncio.run(run_local_voice_turn(tmp_path, api_key=sarvam_api_key))
 
-            detected_lang = res.get("detected_language", "en-IN")
-            transcript = res.get("caller_transcript", "")
-            reply = res.get("agent_reply", "")
-            audio_b64 = res.get("tts_audio_base64")
+            with st.spinner("Running Saaras v4 → Sarvam 105B → Bulbul v3..."):
+                res = run_local_voice_turn(tmp_path, api_key=sarvam_api_key)
 
-            log_event("VOICE_TURN", "+9198480XXXXX", detected_lang, {"transcript": transcript})
+            if "error" in res:
+                st.error(res["error"])
+            else:
+                detected_lang = res.get("detected_language", "en-IN")
+                transcript = res.get("caller_transcript", "")
+                reply = res.get("agent_reply", "")
+                audio_b64 = res.get("tts_audio_base64")
 
-            st.success(f"Detected Language: **{VOICE_LANGUAGES.get(detected_lang, detected_lang)} (`{detected_lang}`)**")
-            st.markdown(f"**Caller Said:** {transcript}")
-            st.markdown(f"**Vani (Agent):** {reply}")
+                log_event("VOICE_TURN", "+9198480XXXXX", detected_lang, {"transcript": transcript})
 
-            if audio_b64:
-                st.audio(base64.b64decode(audio_b64), format="audio/wav", autoplay=True)
+                st.success(f"Detected Language: **{VOICE_LANGUAGES.get(detected_lang, detected_lang)} (`{detected_lang}`)**")
+                st.markdown(f"**Caller Said:** {transcript}")
+                st.markdown(f"**Vani (Agent):** {reply}")
+
+                if res.get("tts_warning"):
+                    st.warning(res["tts_warning"])
+
+                if audio_b64:
+                    st.audio(base64.b64decode(audio_b64), format="audio/wav", autoplay=True)
 
 with tab_cbs:
     st.subheader("Live Customer Accounts & Card Statuses (`data/mock_customers.json`)")
