@@ -47,9 +47,10 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
             model="sarvam-105b",
             messages=[{"role": "user", "content": combined_prompt}],
             temperature=0.2,
-            max_tokens=512,
+            max_tokens=2048,
         )
-        reply_text = chat_res.choices[0].message.content
+        msg = chat_res.choices[0].message
+        reply_text = (msg.content or getattr(msg, "reasoning_content", "") or "Namaskaram! How can I assist you with your Coastal India Bank account today?").strip()
     except ApiError as e:
         raise RuntimeError(f"Sarvam LLM Error ({e.status_code}): {e.body}") from e
 
