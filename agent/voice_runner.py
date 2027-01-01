@@ -41,7 +41,7 @@ async def run_local_voice_turn(audio_file_path: str, api_key: str | None = None)
         f"Caller said: {user_text or 'Hello'}"
     )
 
-    # 2. Banking Reasoning directly on Sarvam /v2/chat/completions
+    # 2. Banking Reasoning on Sarvam /v2/chat/completions
     reply_text = "Namaskaram! Welcome to Coastal India Bank. Please share your registered mobile number and date of birth so I can assist you."
     try:
         async with httpx.AsyncClient(timeout=30.0) as http:
